@@ -1,0 +1,61 @@
+{
+  "name": "dsh-pause-button",
+  "version": "0.1.0",
+  "description": "Minimal pause/resume button beside the DSH composer, with safe step-boundary pause and breakpoint resume.",
+  "author": "trammels51",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "pause",
+    "resume",
+    "composer",
+    "ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trammels51/dsh-pause-button.git"
+  },
+  "homepage": "https://github.com/trammels51/dsh-pause-button#readme",
+  "bugs": {
+    "url": "https://github.com/trammels51/dsh-pause-button/issues"
+  },
+  "icon": "./assets/icon.png",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.2.3-0"
+  },
+  "scripts": {
+    "test": "node test/host.test.mjs && node test/client.test.mjs"
+  },
+  "files": [
+    "lib",
+    "assets",
+    "preview",
+    "test",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md"
+  ]
+}

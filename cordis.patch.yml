@@ -1,0 +1,5 @@
+# Mount the plugin as a Web bundle. The Host half registers the pause service,
+# routes, and slash commands; the browser half ships through ./lib/client.js.
+- insert:
+    - id: dsh-pause-button
+      name: dsh-pause-button
