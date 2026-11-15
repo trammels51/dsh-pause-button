@@ -8,20 +8,28 @@ A minimal pause/resume control beside the DSH composer, plus `/pause` and `/resu
 
 The button is 28 × 28 px, icon-only, borderless, and inherits the composer tool-row color. It stays at 68% opacity while running, uses one low-saturation blue only when paused, pulses while a safe pause is pending, and fades to 26% when there is no running task. It sits in `conversation.input.right`, immediately left of Send.
 
-## Behavior
+## What pause guarantees
 
-### Safe pause (default, `safe` / `wait`)
+- **While paused, no new model request is issued.** Instant pause cancels the in-flight request; safe pause holds before the next `agent/pre-step`.
+- **Completed work is never replayed.** Resume continues from the durable conversation and the retained partial output.
+- **Safe pause also holds live in-process subagents** at their own pre-step boundaries. Instant pause cancels the addressed turn; child tool calls bound to that turn are aborted by the runtime.
+- **A paused session also gates a brand-new turn**, including an automatic goal round or a queued prompt, until you resume.
 
-- The current step is **not interrupted** — a running tool or model request is allowed to finish.
-- At the next `agent/pre-step` boundary, the turn is held before the next model request.
-- Resume releases that exact `pre-step` decision, continuing the **same turn in place**. Completed steps are not repeated, and no extra user message is inserted.
-- If the task ends before reaching another boundary, the plugin reports that no pause point was reached instead of pretending to pause.
+There is one unavoidable cost: DSH model APIs are stateless. Resuming after an instant pause must send the conversation context again, so it costs one request's prompt tokens. The model continues from the checkpoint rather than from the beginning, and completed tool calls/steps are not repeated. Safe resume does not send an extra message.
 
-### Force pause (`force` / `stop`)
+## Pause modes
 
-- Calls `agent.cancel({ kind: 'user' }, { keepInbox: true })` immediately, interrupting the current step while retaining completed history.
-- Resume sends **one** continuation prompt asking the model to continue from the breakpoint without redoing finished work.
-- Force resume therefore leaves one visible user-role message; safe resume does not.
+### Instant (default, `force` / `stop` / `instant`)
+
+- Calls `agent.cancel({ kind: 'user' }, { keepInbox: true })` immediately: the current model stream and running tools stop now.
+- The partial assistant output and every completed tool result remain in the session.
+- Resume sends **one** continuation prompt asking the model to continue from the interruption, not to redo finished work.
+
+### Safe (`safe` / `wait`)
+
+- The current step (including a running tool) is allowed to finish.
+- The **next** `agent/pre-step` is held at its very start, before compaction, context snapshots, or any other listener can issue a model request.
+- Resume releases that exact boundary and runs pre-step preparation once, continuing the **same turn** without a continuation message. This is the lowest-token resume path, at the cost of waiting for the current step.
 
 ## Install
 
@@ -45,12 +53,12 @@ Refresh the Web page if the button does not appear after installation.
 
 | Command | Action |
 |---|---|
-| `/pause` | Pause using the configured default granularity |
-| `/pause force` or `/pause stop` | Force-pause this time, overriding the default |
-| `/pause safe` or `/pause wait` | Safe-pause this time, overriding the default |
+| `/pause` | Pause using the configured default (instant by default) |
+| `/pause instant` / `/pause force` / `/pause stop` | Stop thinking and tools now, overriding the default |
+| `/pause safe` / `/pause wait` | Wait for the current step, then hold the next boundary |
 | `/pause status` | Show phase, current mode, and default mode |
 | `/pause resume` | Same as `/resume` |
-| `/resume` | Resume the held task |
+| `/resume` | Resume the paused session and any subagents held by a safe pause |
 
 `/pause force` also escalates a pending safe pause instead of being a no-op.
 
@@ -58,18 +66,19 @@ Refresh the Web page if the button does not appear after installation.
 
 Open **Settings → General → Pause granularity**:
 
-- **Safe (wait)** — finish the current step, then pause and resume in place.
-- **Force (stop)** — stop the current step now; resume from the breakpoint.
+- **Instant (stop)** — stop the current thinking/tools now; resume continues from the breakpoint with one context resend.
+- **Safe (wait)** — finish the current step, then stop; no model requests while paused, and resume continues in place.
 
-The choice is stored in `$DSH_HOME/dsh-pause.json`. The composer button and bare `/pause` follow it; `/pause force` overrides it once.
+The choice is stored in `$DSH_HOME/dsh-pause.json`. The composer button and bare `/pause` follow it; `/pause safe` or `/pause instant` overrides it once.
 
 ## Implementation
 
 - Host half — `lib/index.js`
   - Registers `/dsh-pause/state`, `/pause`, `/resume`, and `/config` routes.
-  - Holds `agent/pre-step` for safe pause and converges state on `agent/status` / `agent/disposed`.
+  - The safe-pause `agent/pre-step` listener is **prepended** and holds before `next()`, so downstream compaction or context listeners cannot run while paused.
+  - Instant pause cancels the active turn, retains history, and resumes with one continuation prompt.
+  - Safe pause recursively holds live descendants reported by `ctx.agents.isOwnedBy`; a paused session gates new turns.
   - Registers `/pause` and `/resume` through `ctx.commands`.
-  - Keeps pause state per Session and settings in `$DSH_HOME/dsh-pause.json`.
 - Browser half — `lib/client.js`
   - A hand-written `window.__ModuleLoader__.load` bundle using the official `conversation.input.right` and `settings.general.item` slots.
   - Polls the current Session state every 900 ms and pauses polling while the page is hidden.
@@ -79,16 +88,14 @@ The choice is stored in `$DSH_HOME/dsh-pause.json`. The composer button and bare
 
 `npm test` runs both suites:
 
-- `test/host.test.mjs` — safe hold/resume, force cancel, continuation prompt, settings writes, origin fence, idle refusal, and force escalation over a pending safe pause.
+- `test/host.test.mjs` — instant default, cancel + continuation, safe hold **before** `next()`, safe resume with no extra prompt, subagent pause/resume, new-turn gating, settings writes, origin fence, and force escalation.
 - `test/client.test.mjs` — bundle exports, both slot registrations, and the pause-state source shape.
-
-A live Web GUI check also paused a subagent during a `sleep 8` tool call: the safe pause landed after the tool finished, stayed held at the next boundary, then resumed the same turn and completed.
 
 ## Limitations
 
-- Only the addressed Agent is paused; its subagents are not paused automatically.
+- Safe pause covers the addressed Agent and its live in-process descendants. Instant pause aborts the addressed turn and its bound child calls; separate-process or remote subagents cannot be reached.
+- Instant resume still needs one new model request (context resend), because the provider stream is not resumable. Completed steps are not re-run.
 - During a safe pause the Agent status remains `running` because the same turn is held. Stop/cancel releases the hold and ends that turn.
-- Force resume inserts one visible continuation message because there is no held call to release.
 - Requires the Web host services `webServer` and `agents`; it is not a headless/ACP plugin.
 
 ## License
