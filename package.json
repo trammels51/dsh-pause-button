@@ -1,6 +1,6 @@
 {
   "name": "dsh-pause-button",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Minimal pause/resume button beside the DSH composer, with safe step-boundary pause and breakpoint resume.",
   "author": "trammels51",
   "license": "MIT",
@@ -44,7 +44,7 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.1 <0.2.3-0"
+    "dsh": "^0.3.0-rc.2"
   },
   "scripts": {
     "test": "node test/host.test.mjs && node test/client.test.mjs"
