@@ -33,7 +33,7 @@ There is one unavoidable cost: DSH model APIs are stateless. Resuming after an i
 
 ## Install
 
-Requires DSH `0.2.2-rc.1` through `0.2.x`.
+Requires DSH `0.3.0-rc.2` through `0.3.x`. DSH `0.2.x` users can stay on v0.1.1.
 
 From GitHub:
 
@@ -77,7 +77,7 @@ The choice is stored in `$DSH_HOME/dsh-pause.json`. The composer button and bare
   - Registers `/dsh-pause/state`, `/pause`, `/resume`, and `/config` routes.
   - The safe-pause `agent/pre-step` listener is **prepended** and holds before `next()`, so downstream compaction or context listeners cannot run while paused.
   - Instant pause cancels the active turn, retains history, and resumes with one continuation prompt.
-  - Safe pause recursively holds live descendants reported by `ctx.agents.isOwnedBy`; a paused session gates new turns.
+  - Safe pause recursively holds live descendants (via `ctx.agents.isOwnedBy` on older hosts, or the durable `origin: subagent` lineage on DSH 0.3); a paused session gates new turns.
   - Registers `/pause` and `/resume` through `ctx.commands`.
 - Browser half — `lib/client.js`
   - A hand-written `window.__ModuleLoader__.load` bundle using the official `conversation.input.right` and `settings.general.item` slots.
