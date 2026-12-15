@@ -52,7 +52,6 @@ const ctx = {
   agents: {
     get: (id) => agents.get(id),
     list: () => [...agents.values()],
-    isOwnedBy: (id, owner) => agents.get(id)?.parentId === owner.session.id,
   },
   effect(fn) {
     effects.push(fn())
@@ -223,7 +222,7 @@ assert.equal(escalator.followups.length, 1)
 // Pausing a parent also pauses its live descendants.
 const parent = makeAgent('p-root')
 const child = makeAgent('p-child')
-child.parentId = 'p-root'
+child.session.header = { origin: 'subagent', parentSession: 'p-root' }
 agents.set(parent.session.id, parent)
 agents.set(child.session.id, child)
 response = command('pause', 'safe', parent)
