@@ -33,7 +33,7 @@
 
 ## 安装
 
-需要 DSH `0.2.2-rc.1` 到 `0.2.x`。
+需要 DSH `0.3.0-rc.2` 到 `0.3.x`；DSH `0.2.x` 用户可继续使用 v0.1.1。
 
 从 GitHub 安装：
 
@@ -77,7 +77,7 @@ dsh plugin --profile web add https://github.com/trammels51/dsh-pause-button/rele
   - 注册 `/dsh-pause/state`、`/pause`、`/resume`、`/config` 路由。
   - 安全暂停的 `agent/pre-step` listener 使用 **prepend**，在 `next()` 之前挂起，因此暂停期间 compaction 和其他 context listener 都不会发模型请求。
   - 立即暂停取消当前轮但保留历史，恢复时发一条续跑提示。
-  - 安全暂停通过 `ctx.agents.isOwnedBy` 递归挂起存活子代理；暂停期间挡住新回合。
+  - 安全暂停递归挂起存活子代理（旧宿主通过 `ctx.agents.isOwnedBy`，DSH 0.3 通过持久的 `origin: subagent` 血缘）；暂停期间挡住新回合。
   - 通过 `ctx.commands` 注册 `/pause` 和 `/resume`。
 - 浏览器半场：`lib/client.js`
   - 手写 `window.__ModuleLoader__.load` 模块，使用官方 slot：`conversation.input.right` 和 `settings.general.item`。
